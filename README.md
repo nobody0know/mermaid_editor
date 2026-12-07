@@ -66,7 +66,9 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
 
 ## GitHub Actions 构建产物
 
-推送到 `main`、提交面向 `main` 的拉取请求、推送 `v` 开头的版本标签，或手动运行 **Build packages**，都会构建 Linux x64 和 Windows x64 发布版。构建完成后，从该次运行的 **Artifacts** 下载 `mermaid-editor-linux-x64.tar.gz` 或 `mermaid-editor-windows-x64.zip`。校验值显示在各构建任务的摘要里。Linux 包在 Ubuntu 24.04 上构建，包含启动器和图标。[构建记录](https://github.com/nobody0know/mermaid_editor/actions/workflows/build.yml)
+推送到 `main`、提交面向 `main` 的拉取请求、推送 `v` 或 `V` 开头的标签、发布 GitHub Release，或手动运行 **Build packages**，都会构建 Linux x64 和 Windows x64 发布版。从运行页面的 **Artifacts** 下载 `mermaid-editor-linux-x64.tar.gz` 或 `mermaid-editor-windows-x64.zip`，校验值见构建任务摘要。Linux 包在 Ubuntu 24.04 上构建，包含启动器和图标。[构建记录](https://github.com/nobody0know/mermaid_editor/actions/workflows/build.yml)
+
+发布 Release 时，工作流会把两个包自动附到该版本的 **Assets**。为已有 Release 补传时，在 `main` 上手动运行 **Build packages**，并在 `release_tag` 中填入原标签。工作流会按该标签对应的源码构建，上传缺少的附件。[发布列表](https://github.com/nobody0know/mermaid_editor/releases)
 
 ## 编辑和导出
 

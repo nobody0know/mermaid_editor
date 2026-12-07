@@ -66,7 +66,9 @@ The executable is at `target/x86_64-pc-windows-gnu/release/mermaid-editor.exe`.
 
 ## GitHub Actions packages
 
-Pushes to `main`, pull requests targeting `main`, version tags starting with `v`, and manual runs of **Build packages** build Linux and Windows x64 release binaries. Download `mermaid-editor-linux-x64.tar.gz` or `mermaid-editor-windows-x64.zip` from the run’s **Artifacts** section. Each build job lists the SHA-256 checksum in its summary. The Linux package is built on Ubuntu 24.04 and includes the launcher and icon. [Build history](https://github.com/nobody0know/mermaid_editor/actions/workflows/build.yml)
+Pushes to `main`, pull requests targeting `main`, tags starting with `v` or `V`, published GitHub Releases, and manual runs of **Build packages** build Linux and Windows x64 release binaries. Download `mermaid-editor-linux-x64.tar.gz` or `mermaid-editor-windows-x64.zip` from the run’s **Artifacts** section. Each build job lists the SHA-256 checksum in its summary. The Linux package is built on Ubuntu 24.04 and includes the launcher and icon. [Build history](https://github.com/nobody0know/mermaid_editor/actions/workflows/build.yml)
+
+Publishing a Release also attaches both packages to its **Assets** section. To fill in missing assets for an existing Release, run **Build packages** manually from `main` and enter its tag in `release_tag`. The workflow builds from that tag and uploads the missing files. [Releases](https://github.com/nobody0know/mermaid_editor/releases)
 
 ## Editing and exporting
 
