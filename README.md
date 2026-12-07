@@ -87,6 +87,8 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
 
 在状态图中，拖动状态节点或起始、结束标记时，相关箭头和标签随鼠标实时更新，松手后写入位置。拖动迁移说明可以沿所属箭头调整位置，也可以向线的任一侧稍作偏移。选中手动调整过的元素后，可点击 **Reset position** 恢复自动摆放。复合状态内部的节点和标记使用自动布局。类图及带子图的复杂流程图可在 **Source** 编辑，预览和导出取决于内置渲染器的兼容范围。
 
+在状态图画布中选中状态，点击 **删除状态** 或按 Delete／Backspace，可同时删除该状态及其关联迁移。可以用 **撤销** 一次恢复。
+
 拖拽位置默认写入 Mermaid 注释。启用 **设置 → 将元素坐标保存到独立文件** 后，保存 `example.md` 时，手动坐标会存到同目录的 `example.md.mermaid-layout`。节点、连线、标签和条件等内容改动仍写入 Markdown；纯位置改动只保存到布局文件。已有的坐标注释会在下次保存时迁移，关闭设置再保存可恢复内嵌方式。再次打开 Markdown 会自动读取同名布局文件，“另存为”会为新文件保存一份布局。移动或分享文档时，可一并带上布局文件。若在外部编辑 Mermaid 块，应用只会为源码仍匹配的块恢复位置。SVG 和 PNG 使用画布坐标，其他 Mermaid 渲染器按自己的布局规则处理 `.mmd` 和 Markdown。
 
 ## 快捷键
@@ -99,7 +101,7 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
 | Ctrl/⌘+Z | 撤销 |
 | Ctrl/⌘+Shift+Z | 重做 |
 | N | 在画布添加节点 |
-| Delete / Backspace | 删除所选节点或连线 |
+| Delete / Backspace | 删除所选流程图节点或连线，或删除所选状态 |
 | Esc | 取消选择和连线操作 |
 
 交互参考 [Mermaid Visual Editor](https://github.com/saketkattu/mermaid-visual-editor)。

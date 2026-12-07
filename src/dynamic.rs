@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use eframe::egui::{Vec2, vec2};
@@ -537,6 +537,105 @@ impl DynamicDiagram {
         (append_line(source, &declaration), id)
     }
 
+    pub fn state_deletable(&self, index: usize) -> bool {
+        let Some(id) = self.nodes.get(index) else {
+            return false;
+        };
+        !self.sequence()
+            && !self
+                .graph
+                .subgraphs
+                .iter()
+                .any(|group| group.id.as_ref() == Some(id))
+            && self.graph.edges.iter().enumerate().all(|(index, edge)| {
+                (&edge.from != id && &edge.to != id) || self.link_source(index).is_some()
+            })
+    }
+
+    pub fn delete_state(&self, source: &str, index: usize) -> Option<String> {
+        if !self.state_deletable(index) {
+            return None;
+        }
+        let id = self.node_id(index);
+        let mut transitions = HashMap::new();
+        let mut labels = HashSet::new();
+        for (index, edge) in self.graph.edges.iter().enumerate() {
+            let other = if edge.from == id {
+                edge.to.as_str()
+            } else if edge.to == id {
+                edge.from.as_str()
+            } else {
+                continue;
+            };
+            let link = self.link_source(index)?;
+            transitions.insert(link.line.start, (other, link.prefix.as_str()));
+            if let Some((range, _)) = &link.state_label {
+                labels.insert(range.start);
+            }
+        }
+
+        let rewrite = |mut keep: HashSet<&str>,
+                       remove_positions: &HashSet<&str>|
+         -> Option<String> {
+            let mut result = String::with_capacity(source.len());
+            let mut offset = 0;
+            for raw in source.split_inclusive('\n') {
+                let start = offset;
+                offset += raw.len();
+                let (code, _) = split_comment(raw.trim());
+                let transition = transitions.get(&start);
+                let owns_statement = state_owns_statement(code, id);
+                if (transition.is_some() || owns_statement)
+                    && code.trim_end().trim_end_matches(';').contains(';')
+                {
+                    // Source maps are line-based. Keep lines that may contain other statements intact.
+                    return None;
+                }
+                if let Some(&(other, indent)) = transition {
+                    if keep.remove(other) {
+                        result.push_str(&format!("{indent}state {other}{}", line_ending(source)));
+                    }
+                } else if !labels.contains(&start)
+                    && !state_annotation(raw, remove_positions)
+                    && !owns_statement
+                {
+                    result.push_str(raw);
+                }
+            }
+            Some(result)
+        };
+
+        let mut remove_positions = HashSet::from([id]);
+        let draft = rewrite(HashSet::new(), &remove_positions)?;
+        let parsed = Self::parse(&draft, DiagramKind::State).ok()?;
+        if parsed.graph.nodes.contains_key(id)
+            || parsed.graph.edges.len() + transitions.len() != self.graph.edges.len()
+        {
+            return None;
+        }
+        let mut keep = HashSet::new();
+        for other in self.nodes.iter().map(String::as_str) {
+            if other == id || parsed.graph.nodes.contains_key(other) {
+                continue;
+            }
+            if special_state(other) {
+                remove_positions.insert(other);
+            } else if plain_id(other)
+                && transitions.values().any(|&(neighbor, _)| neighbor == other)
+            {
+                // A link may have been the neighbor's only declaration. Recreate it
+                // where the link was so that it stays in the same composite state.
+                keep.insert(other);
+            } else {
+                return None;
+            }
+        }
+        if keep.is_empty() && remove_positions.len() == 1 {
+            return Some(draft);
+        }
+        rewrite(keep, &remove_positions)
+    }
+
     pub fn add_link(&self, source: &str, from: usize, to: usize) -> Option<String> {
         if !self.link_endpoint(from) || !self.link_endpoint(to) {
             return None;
@@ -671,6 +770,57 @@ fn state_position(input: &str) -> Option<(&str, Vec2)> {
     let (id, x) = before.trim_end().rsplit_once(char::is_whitespace)?;
     let delta = vec2(x.parse().ok()?, y.parse().ok()?);
     (!id.is_empty() && delta.is_finite()).then_some((id.trim_end(), delta))
+}
+
+fn state_annotation(line: &str, removed: &HashSet<&str>) -> bool {
+    line.trim_start()
+        .strip_prefix(STATE_POSITION)
+        .and_then(state_position)
+        .is_some_and(|(id, _)| removed.contains(id))
+}
+
+fn state_owns_statement(code: &str, id: &str) -> bool {
+    let code = code.trim_end().trim_end_matches(';').trim_end();
+    if let Some((alias, _)) = node_declaration(code, false) {
+        return alias == id;
+    }
+    if let Some(target) = code.strip_prefix("style ") {
+        return target.split_whitespace().next() == Some(id);
+    }
+    let (target, declared) = if let Some(target) = code.strip_prefix("state ") {
+        if target.contains('{') || target.contains('}') {
+            return false;
+        }
+        (target.trim_start(), true)
+    } else if code
+        .get(..13)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("note left of "))
+    {
+        (code[13..].trim_start(), false)
+    } else if code
+        .get(..14)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("note right of "))
+    {
+        (code[14..].trim_start(), false)
+    } else {
+        (code, false)
+    };
+    let quoted = target
+        .strip_prefix('"')
+        .and_then(|target| target.split_once('"'));
+    let rest = if let Some((_, rest)) = quoted.filter(|(target, _)| *target == id) {
+        Some(rest)
+    } else {
+        target.strip_prefix(id)
+    };
+    let Some(rest) = rest else {
+        return false;
+    };
+    let rest = rest.trim_start();
+    if let Some(annotation) = rest.strip_prefix(":::") {
+        return declared || annotation.contains(':');
+    }
+    rest.starts_with(':') || declared && (rest.is_empty() || rest.starts_with("<<"))
 }
 
 fn parse_state_label(
@@ -899,6 +1049,23 @@ mod tests {
     use eframe::egui::vec2;
     use mermaid_rs_renderer::ir::SequenceFrameKind;
     use mermaid_rs_renderer::{DiagramKind, EdgeArrowhead};
+
+    #[test]
+    fn deleting_a_state_preserves_neighbors_and_removes_its_layout() {
+        let source = "stateDiagram-v2\r\n    %% Keep this comment\r\n    state \"Waiting\" as A\r\n    A: An optional description\r\n    note right of A: A note for the deleted state\r\n    [*] --> A\r\n    %% mermaid-editor:state-label A --> B 0.5 10\r\n    A --> B: Continue\r\n    A --> A: Retry\r\n    C --> A\r\n    %% mermaid-editor:state-position A 1 2\r\n    %% mermaid-editor:state-position __start_root__ 3 4\r\n    %% mermaid-editor:state-position B 5 6\r\n    D --> E: Unrelated\r\n";
+        let diagram = DynamicDiagram::parse(source, DiagramKind::State).unwrap();
+        let deleted = diagram
+            .delete_state(source, diagram.node_index("A").unwrap())
+            .unwrap();
+        assert_eq!(
+            deleted,
+            "stateDiagram-v2\r\n    %% Keep this comment\r\n    state B\r\n    state C\r\n    %% mermaid-editor:state-position B 5 6\r\n    D --> E: Unrelated\r\n"
+        );
+        let reopened = DynamicDiagram::parse(&deleted, DiagramKind::State).unwrap();
+        assert_eq!(reopened.node_count(), 4);
+        assert_eq!(reopened.graph.edges.len(), 1);
+        assert_eq!(reopened.state_node_offset("B"), vec2(5.0, 6.0));
+    }
 
     #[test]
     fn brightness_sample_preserves_messages_frames_and_state_transitions() {

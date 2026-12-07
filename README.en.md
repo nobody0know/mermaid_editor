@@ -87,6 +87,8 @@ Under **Settings → Flowchart routing**, choose **Smooth curves**, **Right-angl
 
 In state diagrams, dragging a state or an initial or final marker updates its arrows and labels as you move it. You can drag a transition label along its arrow and offset it slightly to either side. Select a manually positioned element and click **Reset position** to return it to automatic placement. Items inside composite states use automatic layout. Class diagrams and complex flowcharts with subgraphs can be edited in **Source**. Preview and export depend on renderer support.
 
+On the state diagram canvas, select a state and click **Delete state** or press Delete or Backspace to remove the state and its transitions. **Undo** restores them in one step.
+
 By default, dragged positions are stored in Mermaid comments. Enable **Settings → Save positions in a companion file** to store manual positions for `example.md` in `example.md.mermaid-layout` in the same directory. Changes to nodes, links, labels, and conditions still go into the Markdown file. Moving elements alone updates only the layout file. Existing position comments move to the companion file on the next save. Disable the option and save again to return to inline storage. Reopening the Markdown loads the companion file automatically, and **Save as…** saves a separate layout for the new document. Include the companion file when moving or sharing a document if you want to preserve the layout. After an external source edit, positions are restored for Mermaid blocks that still match. SVG and PNG exports use canvas coordinates. Other Mermaid renderers apply their own layout to `.mmd` and Markdown files.
 
 ## Keyboard shortcuts
@@ -99,7 +101,7 @@ By default, dragged positions are stored in Mermaid comments. Enable **Settings 
 | Ctrl/⌘+Z | Undo |
 | Ctrl/⌘+Shift+Z | Redo |
 | N | Add a node on the canvas |
-| Delete / Backspace | Delete the selected node or connection |
+| Delete / Backspace | Delete the selected flowchart node or connection, or the selected state |
 | Esc | Clear the selection or cancel a connection |
 
 Interaction reference [Mermaid Visual Editor](https://github.com/saketkattu/mermaid-visual-editor).

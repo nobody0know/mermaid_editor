@@ -286,7 +286,23 @@ impl Diagram {
     fn delete_selection(&mut self) {
         if let Some(selection) = self.selected {
             self.delete(selection);
+        } else if let Some(Element::Node(index)) = self.dynamic_canvas.selection {
+            self.delete_state(index);
         }
+    }
+
+    fn delete_state(&mut self, index: usize) {
+        let Some(Ok(dynamic)) = &self.dynamic else {
+            return;
+        };
+        let Some(source) = dynamic.delete_state(&self.source, index) else {
+            return;
+        };
+        self.change_dynamic(source);
+        self.dynamic_canvas.selection = None;
+        self.dynamic_canvas.fit();
+        self.dynamic_label = None;
+        self.dynamic_link = None;
     }
 
     fn delete(&mut self, selection: Selection) {
@@ -378,9 +394,33 @@ fn refresh_ime_commit_cursor(events: &mut Vec<egui::Event>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Diagram, Selection};
+    use super::{Action, Diagram, Element, Selection};
     use crate::layout_file::LayoutFile;
     use eframe::egui::pos2;
+
+    #[test]
+    fn deleting_the_last_state_can_be_undone_and_redone() {
+        let source = "stateDiagram-v2\n    state S1\n";
+        let mut diagram = Diagram::new(source.into(), Default::default());
+        diagram.dynamic_canvas.selection = Some(Element::Node(0));
+        diagram.delete_selection();
+        assert!(diagram.dynamic_canvas.selection.is_none());
+        assert_eq!(diagram.source, "stateDiagram-v2\n");
+        assert_eq!(
+            diagram
+                .dynamic
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .node_count(),
+            0
+        );
+        diagram.undo(false);
+        assert_eq!(diagram.source, source);
+        diagram.undo(true);
+        assert_eq!(diagram.source, "stateDiagram-v2\n");
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -1096,6 +1136,9 @@ impl Editor {
                         }
                         Err(error) => {
                             match &diagram.dynamic {
+                                Some(Ok(dynamic)) if !dynamic.sequence() && dynamic.node_count() == 0 && dynamic.graph.subgraphs.is_empty() => {
+                                    empty_state(ui, settings, "No states", "Use Add state to create a state.");
+                                }
                                 Some(Ok(dynamic)) => {
                                     let image = diagram_image(&mut self.preview, &self.renderer, ctx, &diagram.source, None, Some(dynamic));
                                     match image {
@@ -1392,6 +1435,15 @@ fn show_dynamic_inspector(ui: &mut egui::Ui, diagram: &mut Diagram, settings: Se
             .small()
             .color(palette.muted),
     );
+    if let Element::Node(index) = selection
+        && dynamic.state_deletable(index)
+        && ui
+            .button(RichText::new(lang.text("Delete state")).color(palette.error))
+            .clicked()
+    {
+        diagram.delete_state(index);
+        return;
+    }
     if !sequence
         && dynamic.manual_position(selection).is_some()
         && ui.button(lang.text("Reset position")).clicked()
