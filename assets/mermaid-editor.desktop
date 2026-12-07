@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mermaid Editor
+Name[zh_CN]=Mermaid 编辑器
+Exec=mermaid-editor %f
+Icon=mermaid-editor
+Terminal=false
+Categories=Graphics;

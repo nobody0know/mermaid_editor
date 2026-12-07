@@ -1,0 +1,75 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }} x64
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            target: x86_64-unknown-linux-gnu
+            package: mermaid-editor-linux-x64.tar.gz
+          - platform: Windows
+            target: x86_64-pc-windows-gnu
+            package: mermaid-editor-windows-x64.zip
+    env:
+      RUST_TOOLCHAIN: '1.91.1'
+      BUILD_TARGET: ${{ matrix.target }}
+      PACKAGE: ${{ matrix.package }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup target add "$BUILD_TARGET" --toolchain "$RUST_TOOLCHAIN"
+
+      - name: Install Windows cross-compiler
+        if: matrix.platform == 'Windows'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          echo 'CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc' >> "$GITHUB_ENV"
+
+      - name: Build release binary
+        run: cargo "+$RUST_TOOLCHAIN" build --release --locked --target "$BUILD_TARGET"
+
+      - name: Package binary
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          mkdir -p dist
+          binary_dir="target/$BUILD_TARGET/release"
+          if [ "$PLATFORM" = Windows ]; then
+            zip -j "dist/$PACKAGE" "$binary_dir/mermaid-editor.exe"
+          else
+            stage=$(mktemp -d)
+            install -m 755 "$binary_dir/mermaid-editor" "$stage/mermaid-editor"
+            install -m 644 assets/mermaid-editor.{desktop,png} "$stage"
+            tar -czf "dist/$PACKAGE" -C "$stage" mermaid-editor mermaid-editor.desktop mermaid-editor.png
+          fi
+          (cd dist && sha256sum "$PACKAGE") >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: dist/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
